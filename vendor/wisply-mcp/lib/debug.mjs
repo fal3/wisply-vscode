@@ -17,7 +17,7 @@ const TOOLS = new Set(tools);
 
 /** Every outcome code the bridge reports. */
 export const OUTCOMES = Object.freeze([
-  'ok', 'local', 'notification', 'invalid-request', 'parse-error', 'method-not-found', 'unknown-tool',
+  'ok', 'local', 'notification', 'cancelled', 'invalid-request', 'parse-error', 'method-not-found', 'unknown-tool',
   'bad-arguments', 'setup', 'malformed', 'not-mac', 'scope', 'claude-setup-hidden', 'unavailable',
   'not-wisply', 'old-wisply', 'missing-scope', 'keychain', 'request-failed', 'rpc-error', 'internal',
 ]);

@@ -273,6 +273,45 @@ test('a cancelled start resolves to undefined; another label passes through unto
   assert.deepEqual(other.env, {});
 });
 
+test('an abandoned start never prompts or saves and leaves the next attempt available', async () => {
+  const { wisply, calls } = setup({ entered: FULL });
+  const [definition] = await wisply.provider.provideMcpServerDefinitions();
+  const resolve = state => wisply.provider.resolveMcpServerDefinition(definition, state);
+  assert.equal(await resolve({ isCancellationRequested: true }), undefined);
+  const state = { isCancellationRequested: false };
+  const waiting = resolve(state);
+  state.isCancellationRequested = true;
+  assert.equal(await waiting, undefined);
+  assert.deepEqual(calls, { prompts: 0, stores: [] });
+  assert.equal((await resolve({ isCancellationRequested: false })).env.WISPLY_MCP_TOKEN, FULL.token);
+  assert.equal(calls.prompts, 1);
+});
+
+test('a token returned after the editor cancels setup is discarded', async () => {
+  const state = { isCancellationRequested: false };
+  let prompts = 0;
+  const stores = [];
+  const { provider } = createProvider(api, {
+    platform: 'darwin', getLaunch: () => LAUNCH, getToken: async () => null,
+    createEmitter: () => new FakeEventEmitter(),
+    promptForToken: async cancellation => {
+      prompts++;
+      if (prompts === 1) {
+        assert.equal(cancellation, state);
+        state.isCancellationRequested = true;
+      }
+      return FULL;
+    },
+    storeToken: async value => { stores.push(value); },
+  });
+  const [definition] = await provider.provideMcpServerDefinitions();
+  assert.equal(await provider.resolveMcpServerDefinition(definition, state), undefined);
+  assert.deepEqual(stores, []);
+  const next = await provider.resolveMcpServerDefinition(definition, { isCancellationRequested: false });
+  assert.equal(next.env.WISPLY_MCP_TOKEN, FULL.token);
+  assert.deepEqual(stores, [FULL]);
+});
+
 test('resolve keeps a working directory the editor set', async () => {
   const { wisply } = setup({ stored: CONNECTOR });
   const [provided] = await wisply.provider.provideMcpServerDefinitions({ isCancellationRequested: false });

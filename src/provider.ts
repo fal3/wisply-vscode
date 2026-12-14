@@ -131,7 +131,7 @@ export interface ProviderDeps {
   getLaunch(): Launch & { readonly extVersion: string };
   getToken(): Promise<StoredToken | null>;
   /** The Set Token prompt; undefined when the user cancels. */
-  promptForToken(): Promise<StoredToken | undefined>;
+  promptForToken(cancellation: vscode.CancellationToken): Promise<StoredToken | undefined>;
   storeToken(token: StoredToken): Promise<void>;
   /** Builds the change event (vscode.EventEmitter, injected for tests). */
   createEmitter(): { readonly event: vscode.Event<void>; fire(): void; dispose(): void };
@@ -193,12 +193,20 @@ export function createProvider(api: Pick<McpApi, 'McpStdioServerDefinition'>, de
 
     async resolveMcpServerDefinition(definition, cancellation) {
       if (definition.label !== SERVER_LABEL) return definition;
+      if (cancellation?.isCancellationRequested) return undefined;
       let stored = await deps.getToken();
+      if (cancellation?.isCancellationRequested) return undefined;
       if (!stored && !askedThisSession && deps.platform === 'darwin') {
         // Asked once per session: someone who relies on the Keychain item
         // and cancels isn't asked again at every start.
         askedThisSession = true;
-        const entered = await deps.promptForToken();
+        const entered = await deps.promptForToken(cancellation);
+        // Dismissing the box chooses the read-only fallback. Cancelling the
+        // launch itself must neither save a late token nor consume the prompt.
+        if (cancellation?.isCancellationRequested) {
+          askedThisSession = false;
+          return undefined;
+        }
         if (entered) {
           storedByResolve = entered.token;
           try {

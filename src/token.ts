@@ -62,7 +62,8 @@ type PromptWindow = Pick<typeof vscode.window, 'showInputBox' | 'showWarningMess
  * Asks for a token in a password box. A full-access token needs a second,
  * modal confirmation. Resolves the token, or undefined when the user cancels.
  */
-export async function promptForToken(window: PromptWindow): Promise<StoredToken | undefined> {
+export async function promptForToken(window: PromptWindow, cancellation?: vscode.CancellationToken): Promise<StoredToken | undefined> {
+  if (cancellation?.isCancellationRequested) return undefined;
   const value = await window.showInputBox({
     title: TOKEN_TEXT.title,
     prompt: TOKEN_TEXT.prompt,
@@ -70,12 +71,13 @@ export async function promptForToken(window: PromptWindow): Promise<StoredToken 
     password: true,
     ignoreFocusOut: true,
     validateInput: inputProblem,
-  });
+  }, cancellation);
+  if (cancellation?.isCancellationRequested) return undefined;
   const check = validateToken(value);
   if (!check.ok) return undefined;
   if (check.scope === 'full') {
     const choice = await window.showWarningMessage(TOKEN_TEXT.fullAccessWarning, { modal: true }, TOKEN_TEXT.useFullAccess);
-    if (choice !== TOKEN_TEXT.useFullAccess) return undefined;
+    if (cancellation?.isCancellationRequested || choice !== TOKEN_TEXT.useFullAccess) return undefined;
   }
   return { token: check.token, scope: check.scope };
 }
