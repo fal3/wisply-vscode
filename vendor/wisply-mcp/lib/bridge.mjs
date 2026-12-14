@@ -21,6 +21,32 @@ const toolError = (id, text) => reply(id, { content: [{ type: 'text', text }], i
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const PROBLEMS = new Set(['missing', 'malformed', 'not-mac']);
 
+// tools/list is local, so it cannot assume which release is running. Keep the
+// vendored contract byte-for-byte intact and qualify only the two descriptions
+// that depend on the installed Mac version.
+function clientDescriptor(descriptor) {
+  if (descriptor.name !== CLAUDE_SETUP_TOOL) return descriptor;
+  const { inputSchema } = descriptor;
+  const { properties } = inputSchema;
+  const warning = 'Mac releases before 1.11.4 may replace a stored key. Versions 1.11.4 and later refuse replacement. ' +
+    'Prefer Wisply Settings. Never ask for a key in chat. A supplied key is visible to this AI app and its provider.';
+  return {
+    ...descriptor,
+    description: 'Inspect or complete Claude setup. Call with no arguments to check whether a key is stored and read ' +
+      'cloud-AI consent_status. ' + warning + ' On newer versions, claude_key_already_stored or claude_key_add_in_settings ' +
+      'means the user must manage keys in Wisply Settings > Integrations > Claude & Agents. A saved key goes into Keychain ' +
+      'and does not grant consent. Pass request_consent=true without a key to show the consent sheet. Only the user can ' +
+      'grant consent in Wisply. Returns a Cursor mcp.json snippet with a placeholder and never returns a token.',
+    inputSchema: {
+      ...inputSchema,
+      properties: {
+        ...properties,
+        api_key: { ...properties.api_key, description: 'Anthropic API key. Omit to inspect setup. ' + warning },
+      },
+    },
+  };
+}
+
 /**
  * Runs `start()` but gives up after `ms`, resolving null. Never rejects.
  * @template T
@@ -55,7 +81,7 @@ export function createBridge({
   const wisplyPort = port ?? loopback.port ?? contract.default_port;
   const knownTools = new Set(contract.tools);
   const readableTools = new Set(contract.scopes.connector?.tools ?? []);
-  const descriptors = new Map(contract.tool_descriptors.map((descriptor) => [descriptor.name, descriptor]));
+  const descriptors = new Map(contract.tool_descriptors.map((descriptor) => [descriptor.name, clientDescriptor(descriptor)]));
 
   // The last token found, kept for the life of the process.
   /** @type {{token: string, scope: 'full'|'connector'|'recording'} | null} */
