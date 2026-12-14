@@ -57,6 +57,17 @@ test('dev dependencies are exact; there are no runtime dependencies', () => {
   assert.match(manifest.devDependencies['@types/node'], /^22\./);
 });
 
+test('the packaging override stays scoped to the tested VSCE version', () => {
+  const vsce = manifest.devDependencies['@vscode/vsce'];
+  const pin = manifest.overrides[`@vscode/vsce@${vsce}`]?.minimatch;
+  assert.match(pin, SEMVER);
+  assert.deepEqual(manifest.overrides, { [`@vscode/vsce@${vsce}`]: { minimatch: pin } });
+  const matcher = lock.packages['node_modules/@vscode/vsce/node_modules/minimatch']
+    ?? lock.packages['node_modules/minimatch'];
+  assert.equal(matcher.version, pin);
+  assert.equal(matcher.dev, true);
+});
+
 test('the lockfile matches package.json', () => {
   assert.equal(lock.lockfileVersion, 3);
   assert.equal(lock.name, manifest.name);

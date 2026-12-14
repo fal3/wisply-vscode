@@ -2,7 +2,7 @@
 
 This file is for people working on the extension. The store page is [README.md](README.md); it and the other packaged files are listed in `.vscodeignore`, and this file isn't one of them. [PUBLISHING.md](PUBLISHING.md) is the release runbook.
 
-> **Not published yet.** Wisply owns publisher ID `wisply` on the VS Code Marketplace and Open VSX. The setup guide, source repositories, support page and mailbox are live. The connector and skill are recorded snapshots from public `main` (see [Vendored code](#vendored-code)). The [Mac build comparison](docs/validation/released-recording-20261214.md) establishes the status polling minimum. Store packaging still requires approved recording-control QA. See [publisher ownership evidence](docs/validation/publisher-ownership-20261029.md).
+> **Not published yet.** Wisply owns publisher ID `wisply` on the VS Code Marketplace and Open VSX. The setup guide, source repositories, support page and mailbox are live. The connector and skill are recorded snapshots from public `main` (see [Vendored code](#vendored-code)). The [Mac build comparison](docs/validation/released-recording-20261214.md) establishes the status polling minimum. The [live recording check](docs/validation/live-recording-20261214.md) passed on Mac 1.12.0. See [publisher ownership evidence](docs/validation/publisher-ownership-20261029.md).
 
 ## Requirements
 
@@ -12,6 +12,12 @@ Node 22 (vsce 4 and `@vscode/test-electron` 3 need it). VS Code isn't needed for
 npm ci                 # .npmrc sets ignore-scripts=true
 npm run check          # typecheck, tests, build, development package (wisply-dev.vsix)
 ```
+
+## Packaging dependencies
+
+VSCE 4.0.0 uses minimatch to select files for the VSIX. Its declared range stops at 10.x. The override in `package.json` applies only to that VSCE version and pins minimatch 11.0.13 to cover the [glob matching](https://github.com/advisories/GHSA-g3hv-75wg-m249) and [escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4) fixes. The lockfile also picks up Azure Identity 4.14.1 with [MSAL Node 7.2.4](https://github.com/advisories/GHSA-xcx6-jx8p-x3h5). These dependencies run during development. The VSIX excludes `node_modules`.
+
+When updating VSCE, check whether its own range includes the fixes and remove the override when possible. Run `npm ci`, `npm audit` and `npm run check`. The [file list test](test/vsix.test.mjs) checks the actual packaging tool against the ten expected extension files. Compare the packaged extension and connector hashes with the tested builds before carrying recording results forward.
 
 ## Tests
 
@@ -36,7 +42,7 @@ CI clones both public main branches into temporary directories. It compares the 
 - The connector or the skill wasn't vendored from `main` of `github.com/fal3/wisply-mcp`, checked against GitHub's `main` (see [Vendored code](#vendored-code)).
 - A file that ships, or that the bundle is built from, isn't what `vendor/SOURCE.json` records (`integrityProblems`): any recorded sha256 differs (the vendored files, the vendored skill, the packaged skill, the bundle), the packaged skill isn't `editorSkill()` of the vendored one, or rebuilding the bundle from `vendor/` and `src/editor-messages.mjs` with the recorded esbuild doesn't give the same bytes. The tests check the same, but `vsce` runs only the gate.
 - The checkout has uncommitted or untracked changes (`git status --porcelain`), or isn't a git checkout: release from a fresh clone of the tag.
-- The [Mac recording checks](PUBLISHING.md#recording-control-checks) are incomplete (`FINAL.recordingQA`). The [December 14 run](docs/validation/live-recording-20261214.md) passed on Mac 1.12.0.
+- The [Mac recording checks](PUBLISHING.md#recording-control-checks) lack evidence for the connector and extension being packaged (`FINAL.recordingQA`).
 - A placeholder in `FINAL` isn't marked final yet: the publisher ID, the setup guide link, the two public repositories (`fal3/wisply-vscode`, `fal3/wisply-mcp`), and the support page and the mailbox. The package names one mailbox, `SUPPORT_EMAIL` (support@wisply.ai): `package.json` `author.email` and the vulnerability-report address in `SECURITY.md`. Any other address in `package.json`, `README.md` or `SECURITY.md` is refused (`contactProblems`).
 - `README.md`, which becomes the Marketplace and Open VSX page, still reads as a draft ("Not published yet", "interim", a lane name or a `claude/` branch), or still has a `{PLACEHOLDER}`: `{READ_MIN}` and `{RECORDING_MIN}` are the Wisply versions App Store Connect confirms.
 
