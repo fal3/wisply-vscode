@@ -16,6 +16,6 @@ App Store Connect listed these consecutive Mac releases as ready for distributio
 - Compared the stored-key refusal path and error code in 1.11.4 and 1.12.0 with the previous build. No Anthropic key was used.
 - The extension detects the **presence** of the flag. `false` also identifies a server that supports bounded responses. See [the status tests](../../test/status.test.mjs).
 
-## What still needs a Mac
+## Separate live check
 
-This establishes the minimum for status polling. The source check used no microphone, production memo or installed historical binary. It did not exercise recording start, cancellation or an actual credential change. The [recording-control checks](../../PUBLISHING.md#recording-control-checks) remain separate from status polling and still block store packaging.
+This establishes the minimum for status polling. The source check used no microphone, production memo or installed historical binary. It did not exercise recording start, cancellation or an actual credential change. The separate [recording-control check](live-recording-20261214.md) passed on the installed 1.12.0 release.

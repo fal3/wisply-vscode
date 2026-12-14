@@ -4,13 +4,13 @@ Alex owns the publisher, the tokens and every upload. Agents never publish. This
 
 ## Recording control checks
 
-The [status polling evidence](docs/validation/released-recording-20261214.md) establishes when a one-word response is available. The [earlier Mac check](docs/validation/released-read-20261105.md) also called for approved recording QA before a store release. Keep `FINAL.recordingQA` false until that work is complete.
+The [live recording check](docs/validation/live-recording-20261214.md) passed on Wisply for Mac 1.12.0 (build `202611290552`). It supports `FINAL.recordingQA` for this connector and extension. The [status polling minimum](docs/validation/released-recording-20261214.md) and the [read-only minimum](docs/validation/released-read-20261105.md) are separate compatibility checks.
 
 Use the development VSIX on an approved test Mac with a synthetic meeting. Record the app version, build and outcomes without storing any meeting text or credentials.
 
 1. With the recording switch off, confirm a read-only token cannot start or stop recording.
-2. With explicit approval to use the microphone, test a first start with the required access. Cancel the first request and verify that it finishes within the client timeout and no late recording begins. Check the app state directly.
-3. On an approved start, check that the status item follows the app and that stopping leaves it idle. Restore the original settings.
+2. With explicit approval to use the microphone, test a first start with the required access. Cancel a queued request in the connector. Separately, cancel a pending start in Wisply during preparation. Verify that each finishes within the client timeout and no late recording begins. Check the app state directly. Once a start reaches the app, an MCP cancellation alone cannot retract it.
+3. On an approved start, check that the status item follows the app and that stopping leaves it idle. A short recording can fit entirely between normal polls. Use an isolated test profile and document any test-only changes to timing. Restore the original settings.
 4. Record the results under `docs/validation/` with the release change. Set `FINAL.recordingQA` only with the evidence, update the current-state assertion in `test/release.test.mjs`, and retain the individual refusal tests.
 
 ## Before you publish
