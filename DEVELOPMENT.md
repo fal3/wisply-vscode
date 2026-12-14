@@ -2,7 +2,7 @@
 
 This file is for people working on the extension. The store page is [README.md](README.md); it and the other packaged files are listed in `.vscodeignore`, and this file isn't one of them. [PUBLISHING.md](PUBLISHING.md) is the release runbook.
 
-> **Not published yet.** Wisply owns publisher ID `wisply` on the VS Code Marketplace and Open VSX. The setup guide, source repositories, support page and mailbox are live. The connector and skill are recorded snapshots from public `main` (see [Vendored code](#vendored-code)). The release gate still requires confirmed released Mac app versions before it allows store packaging or publication. See [publisher ownership evidence](docs/validation/publisher-ownership-20261029.md).
+> **Not published yet.** Wisply owns publisher ID `wisply` on the VS Code Marketplace and Open VSX. The setup guide, source repositories, support page and mailbox are live. The connector and skill are recorded snapshots from public `main` (see [Vendored code](#vendored-code)). The [Mac build comparison](docs/validation/released-recording-20261214.md) establishes the status polling minimum. Store packaging still requires approved recording-control QA. See [publisher ownership evidence](docs/validation/publisher-ownership-20261029.md).
 
 ## Requirements
 
@@ -25,6 +25,8 @@ npm run check          # typecheck, tests, build, development package (wisply-de
 - `npm run test:integration` runs `test/integration/suite.cjs` in a real VS Code with `@vscode/test-electron` (activation, commands, the MCP provider, the skill, the settings). It downloads VS Code, so it runs on a Mac or in public CI, not in the agent container, and `npm run check` doesn't run it. Off macOS it stops unless `WISPLY_INTEGRATION_ANY_OS=1`. It uses a fresh profile with the status item off and an unused port, so it never reaches a Wisply running on the Mac. The rest of the Mac QA (V1–V9 in the distribution spec) is by hand.
 - `VSCODE_PATH=/Applications/Cursor.app/Contents/MacOS/Cursor npm run test:integration` tests Cursor in a temporary classic editor window. Cursor 3.27.12's default Agent window did not load the development extension; its classic window passed all six smoke checks and reported VS Code 1.128.0. The launcher sets `--classic` only for the Cursor test process.
 
+CI clones both public main branches into temporary directories. It compares the bundled bytes against their recorded commits and checks for later changes to files the extension uses. A documentation-only commit upstream does not require a refresh.
+
 ## Packaging and the release gate
 
 `vsce package`, `vsce publish` and `ovsx publish` all run `vscode:prepublish`, which runs `scripts/release-gate.mjs` before the build. The gate refuses while any of these is true, and nothing turns it into a warning:
@@ -33,6 +35,7 @@ npm run check          # typecheck, tests, build, development package (wisply-de
 - The connector or the skill wasn't vendored from `main` of `github.com/fal3/wisply-mcp`, checked against GitHub's `main` (see [Vendored code](#vendored-code)).
 - A file that ships, or that the bundle is built from, isn't what `vendor/SOURCE.json` records (`integrityProblems`): any recorded sha256 differs (the vendored files, the vendored skill, the packaged skill, the bundle), the packaged skill isn't `editorSkill()` of the vendored one, or rebuilding the bundle from `vendor/` and `src/editor-messages.mjs` with the recorded esbuild doesn't give the same bytes. The tests check the same, but `vsce` runs only the gate.
 - The checkout has uncommitted or untracked changes (`git status --porcelain`), or isn't a git checkout: release from a fresh clone of the tag.
+- [Recording control](PUBLISHING.md#recording-control-checks) has not passed Mac QA (`FINAL.recordingQA`).
 - A placeholder in `FINAL` isn't marked final yet: the publisher ID, the setup guide link, the two public repositories (`fal3/wisply-vscode`, `fal3/wisply-mcp`), and the support page and the mailbox. The package names one mailbox, `SUPPORT_EMAIL` (support@wisply.ai): `package.json` `author.email` and the vulnerability-report address in `SECURITY.md`. Any other address in `package.json`, `README.md` or `SECURITY.md` is refused (`contactProblems`).
 - `README.md`, which becomes the Marketplace and Open VSX page, still reads as a draft ("Not published yet", "interim", a lane name or a `claude/` branch), or still has a `{PLACEHOLDER}`: `{READ_MIN}` and `{RECORDING_MIN}` are the Wisply versions App Store Connect confirms.
 
@@ -64,20 +67,9 @@ The skill comes from the same commit and ref unless `--skill-commit <sha> [--ski
 
 After you change `src/editor-messages.mjs`, run `node esbuild.mjs --server`. It rebuilds the bundle and records the new sha256.
 
-**Current snapshot (interim, not releasable).**
+**Current snapshot**
 
-- The connector comes from `3780288` on `claude/distribution-3`, DIST-M2's tip: M2 with its review fixes, merged with DIST-M1's second review.
-  - `setup` replaces the Keychain item instead of merging access lists (no `-U`).
-  - `/usr/bin/security` runs without `WISPLY_MCP_*` variables.
-  - No connector text names the unregistered npm package.
-  - When Wisply answers the identity check with its own 503 (it couldn't read its tokens from the Keychain), the connector keeps the token back and says to quit and reopen Wisply. Check Connection shows that text.
-  - `forget` succeeds off macOS, where nothing can have been saved.
-  - After `setup` stores a recording-control token, it says that every AI app without its own token now shares it (`RECORDING_SHARED`, overlaid in `src/editor-messages.mjs` so it names the extension's command).
-- The skill comes from `f0d3a4d` on `claude/distribution-4`, DIST-M3's tip. Its compatibility line names the `@wisply/mcp` package instead of an `npx` command; the packaged copy replaces that line either way.
-
-Why two commits (`--skill-commit`): on 2026-10-22 no `wisply-mcp` commit holds both M2's tip and M3's tip. `claude/distribution-11` (DIST-M5, `6aa4a80`) merges older M2, M3 and M4 commits (`41f1150`, `af70cbe`, `3d71364`) and lacks `bb46b49`, `b086989`, `3780288`, `f0d3a4d` and `4727f5a`, so vendoring from it would drop the 503 handling and the recording-token note. `changedSince` confirms both snapshots are current on their branches.
-
-These are the parts of `wisply-mcp` the extension runs and ships: the server, `setup`, the token texts and the skill. The snapshot doesn't include DIST-M4: the bundle's `print-config` and `install` answer "not in this build", and the extension uses neither. Once M1 to M4's tips are merged into `wisply-mcp` `main`, re-vendor both from `main` with `--mcp-ref main` (and no `--skill-commit`). Until then the release gate refuses this tree.
+The connector and skill come from the same public `wisply-mcp` main commit. The shared helpers come from `wisply-claude-plugin` main. [The generated record](vendor/SOURCE.json) lists the exact commits, hashes and paths. For the next refresh, pass both commit hashes as above and omit `--skill-commit` to keep the skill with its connector. Fetch both main branches before running the upstream checks.
 
 Never edit the vendored files, the bundle or the packaged skill by hand. `test/vendor.test.mjs`, `test/bundle.test.mjs` and `test/skill.test.mjs` fail if you do.
 

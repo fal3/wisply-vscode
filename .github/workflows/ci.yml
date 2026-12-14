@@ -19,4 +19,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Fetch public sources for the bundled files
+        run: |
+          git clone --single-branch --branch main --no-tags https://github.com/fal3/wisply-mcp.git "$RUNNER_TEMP/wisply-mcp"
+          git clone --single-branch --branch main --no-tags https://github.com/fal3/wisply-claude-plugin.git "$RUNNER_TEMP/wisply-claude-plugin"
       - run: npm run check
+        env:
+          WISPLY_MCP_DIR: ${{ runner.temp }}/wisply-mcp
+          WISPLY_PLUGIN_DIR: ${{ runner.temp }}/wisply-claude-plugin

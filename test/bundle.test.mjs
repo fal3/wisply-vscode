@@ -73,6 +73,13 @@ test('the bundle lists by scope: full access 8, 9 with --allow-claude-setup, --r
   assert.equal(full.responses[1].result.tools.some((tool) => tool.name === 'setup_claude'), false);
   const claude = await session(path, { cwd: dir, args: ['--allow-claude-setup'], extraEnv: { WISPLY_MCP_TOKEN: FAKE_TOKENS.full } });
   assert.equal(claude.responses[1].result.tools.length, 9);
+  const setup = claude.responses[1].result.tools.find(tool => tool.name === 'setup_claude');
+  assert.equal(setup.annotations.destructiveHint, true);
+  for (const text of [setup.description, setup.inputSchema.properties.api_key.description]) {
+    assert.match(text, /before 1\.11\.4 may replace a stored key/);
+    assert.match(text, /1\.11\.4 and later refuse replacement/);
+    assert.doesNotMatch(text, /never changes a stored key/i);
+  }
   const readOnly = await session(path, { cwd: dir, args: ['--read-only'], extraEnv: { WISPLY_MCP_TOKEN: FAKE_TOKENS.full } });
   assert.deepEqual(readOnly.responses[1].result.tools.map((tool) => tool.name), CONNECTOR_TOOLS);
 });

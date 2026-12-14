@@ -2,6 +2,17 @@
 
 Alex owns the publisher, the tokens and every upload. Agents never publish. This file stays in the repository; it isn't in the `.vsix`.
 
+## Recording control checks
+
+The [status polling evidence](docs/validation/released-recording-20261214.md) establishes when a one-word response is available. The [earlier Mac check](docs/validation/released-read-20261105.md) also called for approved recording QA before a store release. Keep `FINAL.recordingQA` false until that work is complete.
+
+Use the development VSIX on an approved test Mac with a synthetic meeting. Record the app version, build and outcomes without storing any meeting text or credentials.
+
+1. With the recording switch off, confirm a read-only token cannot start or stop recording.
+2. With explicit approval to use the microphone, test a first start with the required access. Cancel the first request and verify that it finishes within the client timeout and no late recording begins. Check the app state directly.
+3. On an approved start, check that the status item follows the app and that stopping leaves it idle. Restore the original settings.
+4. Record the results under `docs/validation/` with the release change. Set `FINAL.recordingQA` only with the evidence, update the current-state assertion in `test/release.test.mjs`, and retain the individual refusal tests.
+
 ## Before you publish
 
 Run these at the release tag:
