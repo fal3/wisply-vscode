@@ -29,7 +29,7 @@ const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
 const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const security = readFileSync(join(ROOT, 'SECURITY.md'), 'utf8');
 const ESBUILD = createRequire(import.meta.url)('esbuild/package.json').version;
-const ALL_FINAL = Object.freeze({ publisher: true, setupGuide: true, repositories: true, support: true });
+const ALL_FINAL = Object.freeze({ publisher: true, setupGuide: true, repositories: true, support: true, recordingQA: true });
 const STORE_README = '# Wisply for VS Code\n\nUse your Wisply meeting notes in your editor\'s AI chat.\n';
 const MAIN_TIP = 'a'.repeat(40);
 const FROM_GITHUB_MAIN = Object.freeze({ ref: 'main', remote: MCP_REMOTE, remote_main: MAIN_TIP });
@@ -42,10 +42,20 @@ const releasable = () => withMcp({ ...source, provisional: false, skill: { ...so
   (entry) => ({ ...entry, ...FROM_GITHUB_MAIN, contract_provisional: false }));
 const ready = (overrides = {}) => releaseProblems({ source: releasable(), final: ALL_FINAL, readme: STORE_README, ...overrides });
 
-test('this tree refuses release until the released recording version is confirmed', () => {
-  const problems = releaseProblems({ source, readme });
-  assert.deepEqual(problems, ['README.md still has {RECORDING_MIN}: fill them in from App Store Connect.']);
-  assert.deepEqual({ ...FINAL }, ALL_FINAL);
+test('a confirmed polling minimum does not clear recording control QA', () => {
+  assert.deepEqual({ ...FINAL }, { ...ALL_FINAL, recordingQA: false });
+  assert.deepEqual(releaseProblems({ source, readme }), [
+    'Recording control still needs approved Mac start and cancellation checks (PUBLISHING.md).',
+  ]);
+  assert.deepEqual(releaseProblems({ source, readme, final: ALL_FINAL }), []);
+  assert.match(readme, /refreshes more often with Wisply 1\.11\.2 or later/);
+  assert.match(readme, /versions before 1\.11\.2 send the whole transcript/);
+  const description = manifest.contributes.configuration.properties['wisply.mcp.allowClaudeSetup'].markdownDescription;
+  for (const text of [readme, description]) {
+    assert.match(text, /1\.11\.4 and later refuses to replace a stored Anthropic key/);
+    assert.match(text, /Earlier versions may overwrite a key/);
+  }
+  assert.doesNotMatch(readme, /also on \[Open VSX\]/i);
 });
 
 test('one mailbox: package.json, README.md and SECURITY.md all name SUPPORT_EMAIL, which FINAL.support confirms', () => {
@@ -90,7 +100,9 @@ test('the store README can\'t keep a {PLACEHOLDER}', () => {
   assert.deepEqual(ready({ readme: `${STORE_README}Wisply 3.4 or later; {"json": 1}; \${x}\n` }), []);
   assert.equal(ready({ readme: `${STORE_README}Wisply {READ_MIN} or later\n` }).length, 1);
   assert.deepEqual(placeholders('{A} {B_2} {A} {lower} {} {"k": 1}'), ['{A}', '{B_2}']);
-  assert.deepEqual(placeholders(readme), ['{RECORDING_MIN}']);
+  assert.deepEqual(placeholders(readme), []);
+  assert.deepEqual(ready({ readme: readme.replaceAll('1.11.2', '{RECORDING_MIN}') }),
+    ['README.md still has {RECORDING_MIN}: fill them in from App Store Connect.']);
 });
 
 test('"main" counts only as checked against GitHub\'s main (sync-vendor records the remote and its tip)', () => {

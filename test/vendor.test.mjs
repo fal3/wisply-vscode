@@ -187,6 +187,14 @@ test('upstream: the snapshot is current: the recorded branch hasn\'t changed a v
   assert.deepEqual(stale, [], `${mcp.ref} has changed ${stale?.join(', ')} since ${mcp.commit.slice(0, 7)}: npm run sync-vendor`);
 });
 
+test('upstream: the shared plugin code still matches origin/main', { skip: upstreamSkip }, () => {
+  const dir = process.env.WISPLY_PLUGIN_DIR;
+  assert.ok(isOnRef(dir, plugin.commit, 'refs/remotes/origin/main'), 'plugin source must be on origin/main');
+  const paths = Object.values(PLUGIN_FILES);
+  const stale = changedSince(dir, plugin.commit, 'main', path => paths.includes(path));
+  assert.deepEqual(stale, [], 'plugin code has changed on main. Run npm run sync-vendor');
+});
+
 test('sync-vendor passes git only names: nothing that starts with "-", no "..", no empty value', () => {
   for (const good of ['main', 'claude/distribution-3', 'b0869896e4f3028f12255134799f1a7b40ec40fe', 'refs/remotes/origin/main', 'v0.1.0']) {
     assert.equal(validRef(good), true, good);

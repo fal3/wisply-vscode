@@ -18,6 +18,7 @@
 //     (FINAL below), or the package names more than one mailbox
 //     (contactProblems: package.json, README.md and SECURITY.md all name
 //     SUPPORT_EMAIL), or
+//   - recording control still needs the approved Mac checks, or
 //   - README.md, which becomes the Marketplace and Open VSX page, still
 //     carries draft text (DRAFT_MARKERS) or a {PLACEHOLDER} (the Wisply
 //     versions App Store Connect confirms: {READ_MIN}, {RECORDING_MIN}).
@@ -41,8 +42,7 @@ export const MCP_REPOSITORY = 'github:fal3/wisply-mcp';
 export const MCP_REMOTE = 'https://github.com/fal3/wisply-mcp';
 
 /**
- * Placeholders that ship in the package. Each becomes true in the change
- * that makes it final; Alex owns all four.
+ * Confirmed publisher details and release checks. Mark each complete with its evidence.
  */
 export const FINAL = Object.freeze({
   /** package.json "publisher" ("wisply"): registered on the VS Code Marketplace and Open VSX (spec D6). */
@@ -62,6 +62,8 @@ export const FINAL = Object.freeze({
    * vulnerability-report address in SECURITY.md, which the stores show.
    */
   support: true,
+  /** The status polling minimum alone cannot establish safe recording start and cancellation. */
+  recordingQA: false,
 });
 
 /** The one mailbox the package names: package.json author.email, README.md and SECURITY.md (contactProblems). */
@@ -285,6 +287,9 @@ export function releaseProblems({ source, final = FINAL, readme = '', manifest, 
   if (final.support !== true) {
     problems.push(`The support page and the mailbox (${SUPPORT_EMAIL}, in package.json and SECURITY.md) aren't confirmed yet ` +
       '(scripts/release-gate.mjs FINAL.support).');
+  }
+  if (final.recordingQA !== true) {
+    problems.push('Recording control still needs approved Mac start and cancellation checks (PUBLISHING.md).');
   }
   const markers = draftMarkers(readme);
   if (markers.length > 0) {

@@ -4,10 +4,10 @@
   "sources": [
     {
       "repository": "github:fal3/wisply-mcp",
-      "commit": "a0a45a350657c6654f629f190bce8ff91f54f3fd",
+      "commit": "b6e3bf4a06ede9a2e9483e407580bae9a2318e24",
       "ref": "main",
       "remote": "https://github.com/fal3/wisply-mcp",
-      "remote_main": "a0a45a350657c6654f629f190bce8ff91f54f3fd",
+      "remote_main": "b6e3bf4a06ede9a2e9483e407580bae9a2318e24",
       "contract_provisional": false,
       "files": {
         "vendor/wisply-mcp/LICENSE": {
@@ -24,11 +24,11 @@
         },
         "vendor/wisply-mcp/contract/SOURCE.json": {
           "upstream": "contract/SOURCE.json",
-          "sha256": "7e99aefa99711a590ffc27352d4f8e9a443c82aa8e13c136692c13a4b4de2c73"
+          "sha256": "eccf93ac09aad033e442e4cffe27b443f5daab39acd8d86d7a06f53576520211"
         },
         "vendor/wisply-mcp/contract/mcp-contract.mjs": {
           "upstream": "contract/mcp-contract.mjs",
-          "sha256": "d23e0ba28647caae93a0a05cf76987dc18f2316c0a892f631fcfdd1482a8bddf"
+          "sha256": "5baaf607e79269229e8faeb272937328674819aeedfebf903b1b06a591275677"
         },
         "vendor/wisply-mcp/lib/bridge.mjs": {
           "upstream": "lib/bridge.mjs",
@@ -82,7 +82,7 @@
     },
     {
       "repository": "github:fal3/wisply-claude-plugin",
-      "commit": "aa37b8dcaed606f4f511218ad6bf2c8dcf88d2c7",
+      "commit": "28cc6d3cf3650cb00c318578195e40fc76579aca",
       "files": {
         "vendor/shared.mjs": {
           "upstream": "lib/shared.mjs",
@@ -93,10 +93,10 @@
   ],
   "skill": {
     "repository": "github:fal3/wisply-mcp",
-    "commit": "a0a45a350657c6654f629f190bce8ff91f54f3fd",
+    "commit": "b6e3bf4a06ede9a2e9483e407580bae9a2318e24",
     "ref": "main",
     "remote": "https://github.com/fal3/wisply-mcp",
-    "remote_main": "a0a45a350657c6654f629f190bce8ff91f54f3fd",
+    "remote_main": "b6e3bf4a06ede9a2e9483e407580bae9a2318e24",
     "files": {
       "vendor/skills/wisply-memos/SKILL.md": {
         "upstream": "skills/wisply-memos/SKILL.md",
@@ -117,6 +117,6 @@
       "vendor/wisply-mcp/lib/messages.mjs": "src/editor-messages.mjs"
     },
     "esbuild": "0.28.2",
-    "sha256": "4b3e4d945a99a3833de53f160a22e4c545e3e11d35533bdd203f0407660ff1db"
+    "sha256": "4017174bb494e918104b4e8571f395d3eff0ccc61397ed726a137ec210ac3457"
   }
 }

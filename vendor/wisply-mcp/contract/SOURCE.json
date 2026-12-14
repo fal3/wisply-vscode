@@ -4,13 +4,13 @@
   "sources": [
     {
       "repository": "github:fal3/wisply-ai",
-      "commit": "92f8939ed3208a69deaa112aa3aa74a67933d3a4",
+      "commit": "560ca9afce406a9a94ccbecfafd357c36130c7b1",
       "provisional": false,
       "on_main": true,
       "files": {
         "contract/mcp-contract.json": {
           "upstream": "Docs/mcp-contract.json",
-          "sha256": "14d16cc7349784b5a86164fbb586ecc5f24ac04a03309b945fe2fc097b3a41aa"
+          "sha256": "12b2d190baced5e616199a7f084b2ee9c57121adad2d29207ca580857b20791e"
         }
       }
     },

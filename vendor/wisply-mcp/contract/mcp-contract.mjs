@@ -63,6 +63,8 @@ export default {
     "action_kind_not_allowed",
     "action_proposal_not_found",
     "unavailable",
+    "claude_key_already_stored",
+    "claude_key_add_in_settings",
     "internal"
   ],
   "legacy_error_prefixes": [
@@ -319,14 +321,14 @@ export default {
     {
       "name": "setup_claude",
       "title": "Set Up Claude",
-      "description": "Inspect or complete Wisply's Claude setup. Call with no arguments to see whether an Anthropic API key is stored and the cloud-AI consent_status. Prefer Wisply Settings for the key: ask the user to paste it in Wisply > Settings > Integrations > Claude & Agents, and don't ask for it in chat. A key passed here as api_key is visible to this AI app and its AI provider. Passing api_key (sk-ant-\u2026) stores the key in the user's Keychain, replacing any stored key; Wisply then shows the user its Cloud AI consent sheet. Pass request_consent=true to show that sheet without storing a key. Consent can only be granted by the user inside Wisply \u2014 never by this tool. Returns a Cursor mcp.json snippet with a placeholder where the token goes; the user copies the token from Wisply settings. This tool never returns a token.",
+      "description": "Inspect or complete Wisply's Claude setup. Call with no arguments to see whether an Anthropic API key is stored and the cloud-AI consent_status. Prefer Wisply Settings for the key: ask the user to paste it in Wisply > Settings > Integrations > Claude & Agents, and don't ask for it in chat. A key passed here as api_key is visible to this AI app and its AI provider. This tool never changes a stored key: with a key stored, api_key (sk-ant-\u2026) fails with claude_key_already_stored and the user replaces the key in Wisply Settings. Wisply may also refuse a first key with claude_key_add_in_settings; the user then adds it in Wisply Settings. A key Wisply does store goes into the user's Keychain, and storing it never grants Cloud AI consent. Pass request_consent=true to ask Wisply to show the user its Cloud AI consent sheet without sending a key. Consent can only be granted by the user inside Wisply \u2014 never by this tool. Returns a Cursor mcp.json snippet with a placeholder where the token goes; the user copies the token from Wisply settings. This tool never returns a token.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
         "properties": {
           "api_key": {
             "type": "string",
-            "description": "Anthropic API key (sk-ant-\u2026). Replaces any stored key. Visible to this AI app and its AI provider, so prefer the user pasting it in Wisply Settings. Omit to only inspect the current setup."
+            "description": "Anthropic API key (sk-ant-\u2026). Never changes a stored key, and Wisply may refuse a first key; the user then adds or replaces the key in Wisply Settings. Visible to this AI app and its AI provider, so prefer the user pasting it in Wisply Settings. Omit to only inspect the current setup."
           },
           "request_consent": {
             "type": "boolean",
