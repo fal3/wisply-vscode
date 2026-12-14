@@ -42,12 +42,12 @@ const releasable = () => withMcp({ ...source, provisional: false, skill: { ...so
   (entry) => ({ ...entry, ...FROM_GITHUB_MAIN, contract_provisional: false }));
 const ready = (overrides = {}) => releaseProblems({ source: releasable(), final: ALL_FINAL, readme: STORE_README, ...overrides });
 
-test('a confirmed polling minimum does not clear recording control QA', () => {
-  assert.deepEqual({ ...FINAL }, { ...ALL_FINAL, recordingQA: false });
-  assert.deepEqual(releaseProblems({ source, readme }), [
+test('recording QA passed on a released Mac build and remains independent of the polling minimum', () => {
+  assert.deepEqual(FINAL, ALL_FINAL);
+  assert.deepEqual(releaseProblems({ source, readme }), []);
+  assert.deepEqual(releaseProblems({ source, readme, final: { ...FINAL, recordingQA: false } }), [
     'Recording control still needs approved Mac start and cancellation checks (PUBLISHING.md).',
   ]);
-  assert.deepEqual(releaseProblems({ source, readme, final: ALL_FINAL }), []);
   assert.match(readme, /refreshes more often with Wisply 1\.11\.2 or later/);
   assert.match(readme, /versions before 1\.11\.2 send the whole transcript/);
   const description = manifest.contributes.configuration.properties['wisply.mcp.allowClaudeSetup'].markdownDescription;
@@ -211,12 +211,17 @@ test('worktree: a release comes from a clean checkout', (t) => {
   assert.match(worktreeProblems(dir)[0], /^The checkout has 1 uncommitted change \(b\)/);
 });
 
-test('as vscode:prepublish: refuses, and there is no environment variable that turns it into a warning', () => {
-  const env = { PATH: process.env.PATH, HOME: process.env.HOME ?? '/tmp' };
+test('as vscode:prepublish: a dirty checkout is refused even with development flags', (t) => {
+  // A separate empty index makes Git report uncommitted files even on clean CI.
+  // The checkout and its real index stay untouched.
+  const dir = mkdtempSync(join(tmpdir(), 'wisply-index-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { PATH: process.env.PATH, HOME: dir, GIT_INDEX_FILE: join(dir, 'empty-index') };
   for (const extra of [{}, { WISPLY_DEV_PACKAGE: '1' }, { WISPLY_RELEASE: '0' }]) {
     const refused = spawnSync(process.execPath, [GATE], { env: { ...env, ...extra }, encoding: 'utf8' });
     assert.equal(refused.status, 1, JSON.stringify(extra));
     assert.match(refused.stderr, /^Not releasable:\n/);
+    assert.match(refused.stderr, /uncommitted changes?/);
     assert.match(refused.stderr, /npm run package instead \(wisply-dev\.vsix\)/);
   }
   assert.equal(readFileSync(GATE, 'utf8').includes('process.env'), false, 'the gate reads no environment');
@@ -242,7 +247,7 @@ test('the development .vsix can\'t be published as this extension: vsce refuses 
   const out = join(dir, 'dev.vsix');
   let logged = '';
   await packageDev({ out, build: false, log: (text) => { logged += text; } });
-  assert.match(logged, /^Development package \(wisply\.wisply-dev\), not releasable:\n/);
+  assert.equal(logged, '', 'all source checks pass even though the development package stays separate');
 
   const { readVSIXPackage } = createRequire(import.meta.url)('@vscode/vsce/out/zip.js');
   const vsix = await readVSIXPackage(out);

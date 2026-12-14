@@ -62,8 +62,8 @@ export const FINAL = Object.freeze({
    * vulnerability-report address in SECURITY.md, which the stores show.
    */
   support: true,
-  /** The status polling minimum alone cannot establish safe recording start and cancellation. */
-  recordingQA: false,
+  /** Approved start, cancellation, status and stop on Mac 1.12.0. See docs/validation/live-recording-20261214.md. */
+  recordingQA: true,
 });
 
 /** The one mailbox the package names: package.json author.email, README.md and SECURITY.md (contactProblems). */

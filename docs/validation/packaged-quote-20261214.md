@@ -12,4 +12,4 @@ Run `npm run check`, then set `VSCODE_PATH` to the editor executable and run `np
 
 A separate bundle test queues a start between two reads using a synthetic full-access token. The canceled start never reaches the listener. That test covers cancellation before delivery. After a command reaches Wisply, inspect the app directly.
 
-These checks use no live meeting, microphone, user Keychain item or AI service. Recording on a released Mac build, cancellation inside the Mac app, live AI chat and remote editor windows remain separate checks. Keep the [recording release gate](../../PUBLISHING.md#recording-control-checks) closed until the live results are available.
+These checks use no live meeting, microphone, user Keychain item or AI service. The [live recording check](live-recording-20261214.md) separately covers a released Mac build and cancellation inside the app. Neither run exercises live AI chat or remote editor windows.
