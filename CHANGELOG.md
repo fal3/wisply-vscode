@@ -6,6 +6,8 @@ All notable changes to the Wisply extension for VS Code and Open VSX editors are
 
 ### Added
 
+- Canceling a server start closes the password prompt and discards late input. The bundled connector now honors MCP cancellation while requests are queued or waiting for Wisply to prove its identity.
+
 - **MCP server "Wisply (this Mac)"** in VS Code 1.101 and later (`vscode.lm.registerMcpServerDefinitionProvider`). It runs the Wisply connector bundled in the extension on the editor's own Node: no `npx`, no download, and it talks only to Wisply at 127.0.0.1. The server definitions the extension lists never contain the token; it is added only when the server starts. Each token change restarts a running server or offers to, except for the token entered when the server first starts, which that start already uses.
 - **Wisply: Set Token…** stores the read-only connector token in the editor's secret storage. A full-access token needs a second confirmation; a recording-only token is refused. **Wisply: Forget Token** removes it.
 - **Wisply: Check Connection** checks that Wisply answers and proves its identity, and how many tools the token reaches.

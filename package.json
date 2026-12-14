@@ -173,6 +173,7 @@
     "build": "node esbuild.mjs",
     "test": "node esbuild.mjs --tests && node --test \"test/*.test.mjs\"",
     "test:integration": "node test/integration/run.mjs",
+    "test:packaged": "node test/integration/run-packaged.mjs",
     "typecheck": "tsc --noEmit",
     "package": "node scripts/package-dev.mjs",
     "package:release": "vsce package --no-dependencies",

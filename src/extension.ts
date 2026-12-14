@@ -174,7 +174,7 @@ export function activateExtension(vs: VscodeModule, context: vscode.ExtensionCon
       platform,
       getLaunch: () => ({ ...launch(), extVersion }),
       getToken: () => tokens.get(),
-      promptForToken: () => promptForToken(vs.window),
+      promptForToken: cancellation => promptForToken(vs.window, cancellation),
       storeToken: (token) => tokens.set(token),
       createEmitter: () => new vs.EventEmitter<void>(),
     });

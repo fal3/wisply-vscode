@@ -36,7 +36,7 @@ export function parsePort(value) {
 // One HTTP exchange. An oversized body rejects with TOO_LARGE; a connection
 // that closes before the body ends rejects too. Whatever ends the exchange
 // early also destroys the request and its socket, so nothing lingers.
-function exchange(agent, port, { method, path, headers, body, timeoutMs, maxBytes }) {
+function exchange(agent, port, { method, path, headers, body, timeoutMs, maxBytes, signal }) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const fail = (failure) => {
@@ -74,6 +74,12 @@ function exchange(agent, port, { method, path, headers, body, timeoutMs, maxByte
       response.on('close', () => fail(new Error('Connection closed early')));
     });
     request.on('error', fail);
+    if (signal) {
+      const cancel = () => fail(new Error('Cancelled'));
+      if (signal.aborted) return cancel();
+      signal.addEventListener('abort', cancel, { once: true });
+      request.once('close', () => signal.removeEventListener('abort', cancel));
+    }
     request.end(body);
   });
 }
@@ -123,15 +129,16 @@ export function createLoopback({ port, identityTimeoutMs = IDENTITY_TIMEOUT_MS }
      * readable at all) is 'keychain'.
      * @param {string} token
      * @param {'full'|'connector'|'recording'} scope
+     * @param {AbortSignal} [signal]
      * @returns {Promise<{outcome: IdentityOutcome, status?: number, bytes?: number}>}
      */
-    async identity(token, scope) {
+    async identity(token, scope, signal) {
       const nonce = newNonce();
       let response;
       try {
         response = await exchange(agent, port, {
           method: 'GET', path: `${IDENTITY_PATH}?nonce=${nonce}`, headers: { Accept: 'application/json' },
-          body: undefined, timeoutMs: identityTimeoutMs, maxBytes: MAX_IDENTITY_BYTES,
+          body: undefined, timeoutMs: identityTimeoutMs, maxBytes: MAX_IDENTITY_BYTES, signal,
         });
       } catch (failure) {
         return { outcome: isWrongAnswer(failure) ? 'not-wisply' : 'unavailable' };
@@ -154,9 +161,10 @@ export function createLoopback({ port, identityTimeoutMs = IDENTITY_TIMEOUT_MS }
      * @param {string} token
      * @param {string} body
      * @param {number} [timeoutMs]
+     * @param {AbortSignal} [signal]
      * @returns {Promise<{status: number, text: string, bytes: number}>}
      */
-    async call(token, body, timeoutMs = CALL_TIMEOUT_MS) {
+    async call(token, body, timeoutMs = CALL_TIMEOUT_MS, signal) {
       // Only a well-formed token ever becomes a header (no CR/LF injection).
       if (scopeOfToken(token) === null) throw new TypeError('Not a Wisply token');
       const { status, text, bytes } = await exchange(agent, port, {
@@ -166,6 +174,7 @@ export function createLoopback({ port, identityTimeoutMs = IDENTITY_TIMEOUT_MS }
         body,
         timeoutMs,
         maxBytes: MAX_RESPONSE_BYTES,
+        signal,
       });
       return { status, text, bytes };
     },

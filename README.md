@@ -117,6 +117,12 @@ Wisply reads its settings only from your **user** settings on this computer. A r
 | `wisply.port` | `51771` | Wisply's MCP port, if you changed it in Wisply. Settings Sync doesn't copy it. |
 | `wisply.mcp.allowClaudeSetup` | `false` | Offer Wisply's `setup_claude` tool to AI chat with a full-access token set with **Wisply: Set Token…**. Wisply for Mac 1.11.4 and later refuses to replace a stored Anthropic key and may ask you to add the first key in Settings. Earlier versions may overwrite a key. Leave this off and manage keys in Wisply. Settings Sync doesn't copy it, so turning it on for one Mac leaves it off everywhere else. |
 
+### Canceling a request
+
+Canceling a server start in VS Code dismisses the token prompt. A token returned after cancellation is discarded. If you only dismiss the password box, the server still starts with read-only Keychain access.
+
+When the editor sends an MCP cancellation, the bundled connector drops the queued call or stops its identity check. If Wisply has already received a recording command, check Wisply on the Mac. Cancel a pending start or stop the recording there if needed. Always confirm the state before retrying.
+
 ## Other editors
 
 For editors that support local VSIX installation, use the development build above. The setup guide tracks store availability.

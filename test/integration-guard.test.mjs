@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { MAC_ONLY, ROOT, SUITE, userSettings } from './integration/run.mjs';
 
 test('the suite and the launcher are valid JavaScript', () => {
-  for (const file of [SUITE, join(ROOT, 'test/integration/run.mjs')]) {
+  for (const file of [SUITE, ...['run.mjs', 'run-packaged.mjs', 'packaged.cjs'].map(name => join(ROOT, 'test/integration', name))]) {
     const checked = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
     assert.equal(checked.status, 0, checked.stderr);
   }

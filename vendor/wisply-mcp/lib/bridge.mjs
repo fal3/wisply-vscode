@@ -68,8 +68,8 @@ function within(start, ms) {
  *              tool_descriptors: readonly {name: string}[], default_port: number},
  *   resolveToken: () => Promise<{token: string|null, problem: string|null}>,
  *   loopback: {port?: number,
- *              identity: (token: string, scope: string) => Promise<{outcome: string, status?: number, bytes?: number}>,
- *              call: (token: string, body: string, timeoutMs: number) => Promise<{status: number, text: string, bytes?: number}>},
+ *              identity: (token: string, scope: string, signal?: AbortSignal) => Promise<{outcome: string, status?: number, bytes?: number}>,
+ *              call: (token: string, body: string, timeoutMs: number, signal?: AbortSignal) => Promise<{status: number, text: string, bytes?: number}>},
  *   allowClaudeSetup?: boolean, readOnly?: boolean, port?: number,
  *   debug?: (fields: object) => void, keychainTimeoutMs?: number, platform?: string,
  * }} deps
@@ -132,9 +132,9 @@ export function createBridge({
   }
 
   /** The identity check; a check that throws counts as nothing answering. */
-  async function proven(held) {
+  async function proven(held, signal) {
     try {
-      return await loopback.identity(held.token, held.scope);
+      return await loopback.identity(held.token, held.scope, signal);
     } catch {
       return { outcome: 'unavailable' };
     }
@@ -150,8 +150,8 @@ export function createBridge({
     };
   }
 
-  /** @returns {Promise<{response: object, outcome: string, tool?: string, status?: number, bytes?: number}>} */
-  async function callTool(id, params) {
+  /** @returns {Promise<{response: object|undefined, outcome: string, tool?: string, status?: number, bytes?: number}>} */
+  async function callTool(id, params, signal) {
     const name = params?.name;
     if (typeof name !== 'string' || !knownTools.has(name)) {
       return { response: error(id, -32602, messages.RPC.UNKNOWN_TOOL), outcome: 'unknown-tool' };
@@ -160,21 +160,26 @@ export function createBridge({
     const args = params?.arguments ?? {};
     if (!isObject(args)) return done('bad-arguments', error(id, -32602, messages.RPC.BAD_ARGUMENTS));
 
+    const cancelled = () => done('cancelled', undefined);
     let held = cached ?? await resolveNow();
+    if (signal?.aborted) return cancelled();
     if ('problem' in held) return done(held.problem === 'missing' ? 'setup' : held.problem, toolError(id, problemText(held.problem)));
     let refused = refusal(name, held.scope);
     if (refused) return done(refused.outcome, toolError(id, refused.text));
 
-    let identity = await proven(held);
+    let identity = await proven(held, signal);
+    if (signal?.aborted) return cancelled();
     if (identity.outcome === 'not-wisply') {
       // `setup` may have rotated the token since it was cached: resolve once
       // more and retry the check once, never more.
       cached = null;
       held = await resolveNow();
+      if (signal?.aborted) return cancelled();
       if ('problem' in held) return done(held.problem === 'missing' ? 'setup' : held.problem, toolError(id, problemText(held.problem)));
       refused = refusal(name, held.scope);
       if (refused) return done(refused.outcome, toolError(id, refused.text));
-      identity = await proven(held);
+      identity = await proven(held, signal);
+      if (signal?.aborted) return cancelled();
     }
     const status = identity.status;
     switch (identity.outcome) {
@@ -188,22 +193,30 @@ export function createBridge({
 
     // The token goes only to a listener that has just proved it is Wisply.
     const body = JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+    // Once a write has been sent, closing its socket cannot retract it. Keep
+    // writes ordered until completion or timeout and discard a cancelled reply.
+    const recording = name === 'start_recording' || name === 'stop_recording';
+    const uncertain = (meta) => done('unavailable',
+      toolError(id, recording ? messages.RECORDING_UNCONFIRMED : messages.unavailable(wisplyPort)), meta);
     let response;
     try {
-      response = await loopback.call(held.token, body, name === 'get_live_transcript' ? LIVE_TIMEOUT_MS : CALL_TIMEOUT_MS);
+      const timeout = name === 'get_live_transcript' ? LIVE_TIMEOUT_MS : CALL_TIMEOUT_MS;
+      response = await loopback.call(held.token, body, timeout, readableTools.has(name) ? signal : undefined);
     } catch {
-      return done('unavailable', toolError(id, messages.unavailable(wisplyPort)));
+      return signal?.aborted ? cancelled() : uncertain();
     }
+    if (signal?.aborted) return cancelled();
     const meta = { status: response?.status, bytes: response?.bytes };
     // Redirects (3xx) are never followed, and like any other non-2xx
     // status they end the call here.
     if (!(response?.status >= 200 && response.status < 300)) {
+      if (recording) return uncertain(meta);
       return done('request-failed', toolError(id, messages.requestFailed(Number(response?.status) || 0)), meta);
     }
     let answer;
-    try { answer = JSON.parse(response.text); } catch { return done('unavailable', toolError(id, messages.unavailable(wisplyPort)), meta); }
+    try { answer = JSON.parse(response.text); } catch { return uncertain(meta); }
     if (!isObject(answer) || answer.jsonrpc !== '2.0' || answer.id !== id) {
-      return done('unavailable', toolError(id, messages.unavailable(wisplyPort)), meta);
+      return uncertain(meta);
     }
     if (isObject(answer.error)) {
       if (answer.error.code === TOOL_NOT_PERMITTED) return done('scope', toolError(id, messages.scope(name, held.scope)), meta);
@@ -213,7 +226,7 @@ export function createBridge({
       }
     }
     if (!isObject(answer.result) || !Array.isArray(answer.result.content)) {
-      return done('unavailable', toolError(id, messages.unavailable(wisplyPort)), meta);
+      return uncertain(meta);
     }
     return done('ok', reply(id, answer.result), meta);
   }
@@ -221,9 +234,11 @@ export function createBridge({
   /**
    * Handles one JSON-RPC message from the MCP client.
    * @param {unknown} message
-   * @returns {Promise<object|undefined>} the response, or undefined for a notification
+   * @param {{signal?: AbortSignal}} options
+   * @returns {Promise<object|undefined>} the response, or undefined for a notification or cancellation
    */
-  async function handle(message) {
+  async function handle(message, { signal } = {}) {
+    if (signal?.aborted) return undefined;
     const started = Date.now();
     const log = (method, outcome, extra = {}) => debug({ method, outcome, ms: Date.now() - started, ...extra });
     const hasID = Object.hasOwn(message ?? {}, 'id');
@@ -247,13 +262,14 @@ export function createBridge({
         return reply(id, {});
       case 'tools/list': {
         const scope = await listScope();
+        if (signal?.aborted) return undefined;
         log('tools/list', 'local');
         return reply(id, {
           tools: toolsFor(contract, scope, { allowClaudeSetup, readOnly }).map((name) => descriptors.get(name)),
         });
       }
       case 'tools/call': {
-        const { response, outcome, tool, status, bytes } = await callTool(id, message.params);
+        const { response, outcome, tool, status, bytes } = await callTool(id, message.params, signal);
         log('tools/call', outcome, { tool, status, bytes });
         return response;
       }

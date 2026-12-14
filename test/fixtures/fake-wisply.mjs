@@ -4,7 +4,7 @@
 // It answers the identity challenge with a proof for the connector token (or,
 // as an impostor, for another token; or, with keychainFailure, as a Wisply
 // that couldn't read its tokens from the Keychain), records every challenge
-// and call, and
+// and call, and can prove a synthetic full-access token on request. It
 // answers tools/call from `tools`: a map from tool name to a function of the
 // arguments that returns a tool result. Tools not in the map answer like
 // list_memos with no memos. Tokens are the fake ones from fake-vscode.mjs.
@@ -34,7 +34,7 @@ const NO_MEMOS = Object.freeze({
   content: [{ type: 'text', text: '{"memos":[]}' }], structuredContent: { memos: [], count: 0 }, isError: false,
 });
 
-export async function startFakeWisply(t, { impostor = false, keychainFailure = false, tools = {} } = {}) {
+export async function startFakeWisply(t, { impostor = false, keychainFailure = false, full = false, tools = {} } = {}) {
   const seen = { challenges: [], calls: [] };
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
@@ -50,7 +50,10 @@ export async function startFakeWisply(t, { impostor = false, keychainFailure = f
       const proven = impostor ? `wspc_${'99'.repeat(32)}` : FAKE_TOKENS.connector;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ server: 'wisply', scheme: 'wisply-mcp-identity-v1', port, nonce,
-        proofs: { connector: expectedProof(proven, port, nonce).toString('hex') } }));
+        proofs: {
+          connector: expectedProof(proven, port, nonce).toString('hex'),
+          ...(full && !impostor ? { full: expectedProof(FAKE_TOKENS.full, port, nonce).toString('hex') } : {}),
+        } }));
       return;
     }
     let body = '';

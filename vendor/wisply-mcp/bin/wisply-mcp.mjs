@@ -75,26 +75,61 @@ async function serve({ port, readOnly, allowClaudeSetup }) {
   // The client went away: nothing left to answer.
   process.stdout.on('error', () => process.exit(0));
   const send = (response) => process.stdout.write(`${JSON.stringify(response)}\n`);
+  // Execute requests serially, but keep reading so a cancellation can reach
+  // a queued call or an identity check. Never retain the cancellation reason.
+  const pending = new Map();
+  let queued = 0;
+  let tail = Promise.resolve();
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
     if (!line.trim()) continue;
     let message;
     try {
       message = JSON.parse(line);
     } catch {
-      debugLine({ outcome: 'parse-error' });
-      send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: RPC.PARSE_ERROR } });
+      // JSON.parse never returns undefined. Queue the error in input order.
+    }
+    const valid = message?.jsonrpc === '2.0' && typeof message.method === 'string';
+    const notification = valid && !Object.hasOwn(message, 'id');
+    if (notification) {
+      if (message.method === 'notifications/cancelled') {
+        const { requestId, reason } = message.params ?? {};
+        if (reason === undefined || typeof reason === 'string') pending.get(requestId)?.abort();
+      }
+      debugLine({ method: message.method, outcome: 'notification' });
       continue;
     }
-    let response;
-    try {
-      response = await bridge.handle(message);
-    } catch {
-      const id = typeof message?.id === 'string' || typeof message?.id === 'number' ? message.id : null;
-      debugLine({ outcome: 'internal' });
-      response = { jsonrpc: '2.0', id, error: { code: -32603, message: RPC.INTERNAL } };
+    const id = typeof message?.id === 'string' || typeof message?.id === 'number' ? message.id : null;
+    // Don't let a burst build an unbounded queue or block a later cancellation.
+    if (queued >= 128) {
+      send({ jsonrpc: '2.0', id, error: { code: -32000, message: RPC.BUSY } });
+      continue;
     }
-    if (response) send(response);
+    const track = valid && id !== null && message.method !== 'initialize';
+    const duplicate = track && pending.has(id);
+    const controller = track && !duplicate ? new AbortController() : undefined;
+    if (controller) pending.set(id, controller);
+    queued++;
+    tail = tail.then(async () => {
+      try {
+        if (message === undefined) {
+          debugLine({ outcome: 'parse-error' });
+          send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: RPC.PARSE_ERROR } });
+        } else if (duplicate) {
+          send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: RPC.INVALID_REQUEST } });
+        } else if (!controller?.signal.aborted) {
+          const response = await bridge.handle(message, { signal: controller?.signal });
+          if (response && !controller?.signal.aborted) send(response);
+        }
+      } catch {
+        debugLine({ outcome: 'internal' });
+        if (!controller?.signal.aborted) send({ jsonrpc: '2.0', id, error: { code: -32603, message: RPC.INTERNAL } });
+      } finally {
+        if (controller) pending.delete(id);
+        queued--;
+      }
+    });
   }
+  await tail;
 }
 
 const argv = process.argv.slice(2);

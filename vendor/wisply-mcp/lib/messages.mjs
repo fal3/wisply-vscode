@@ -90,6 +90,10 @@ export const unavailable = (port) =>
   `Wisply isn't answering on 127.0.0.1:${port}. Open Wisply on this Mac and turn on ` +
   'Settings > Integrations > MCP Server.';
 
+export const RECORDING_UNCONFIRMED =
+  "The connector couldn't confirm whether the recording changed. Check the microphone and recording state in Wisply " +
+  "on this Mac before trying again. Don't repeat the request automatically.";
+
 export const UPDATE_WISPLY =
   "This version of Wisply has no identity check, so the token wasn't sent. Update Wisply from the Mac App Store.";
 
@@ -184,6 +188,7 @@ export const RPC = Object.freeze({
   UNKNOWN_TOOL: 'Unknown Wisply tool',
   BAD_ARGUMENTS: 'Tool arguments must be an object',
   INTERNAL: 'Internal error',
+  BUSY: 'Too many requests in progress',
 });
 
 export const HELP = `wisply-mcp ${VERSION}: the Wisply MCP connector for the Wisply app on this Mac.

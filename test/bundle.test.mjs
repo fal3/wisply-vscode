@@ -47,13 +47,31 @@ async function session(path, { args = [], env, extraEnv = {}, cwd, execArgv = []
   for (const message of [
     { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } },
     { jsonrpc: '2.0', method: 'notifications/initialized' },
-    request,
+    ...(Array.isArray(request) ? request : [request]),
   ]) child.stdin.write(`${JSON.stringify(message)}\n`);
   child.stdin.end();
-  const [code] = await once(child, 'exit');
+  const [code] = await once(child, 'close');
   const lines = stdout.split('\n').filter(Boolean);
   return { code, stderr, lines, responses: lines.map((line) => JSON.parse(line)) };
 }
+
+test('the bundled server drops a cancelled start without dropping adjacent reads', async t => {
+  const { dir, path } = loneBundle(t);
+  const fake = await startFakeWisply(t, { full: true });
+  const { responses, stderr, code } = await session(path, {
+    cwd: dir, extraEnv: { WISPLY_MCP_TOKEN: FAKE_TOKENS.full, WISPLY_MCP_PORT: String(fake.port) },
+    request: [
+      CALL_LIST_MEMOS,
+      { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'start_recording' } },
+      { jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 3, reason: 'private example' } },
+      { ...CALL_LIST_MEMOS, id: 4 },
+    ],
+  });
+  assert.equal(code, 0);
+  assert.equal(stderr, '');
+  assert.deepEqual(responses.map(r => r.id), [1, 2, 4]);
+  assert.deepEqual(fake.seen.calls.map(c => c.message.params.name), ['list_memos', 'list_memos']);
+});
 
 test('the bundle runs alone in an empty directory and lists the 4 connector tools', async (t) => {
   const { dir, path } = loneBundle(t);

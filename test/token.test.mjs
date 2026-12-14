@@ -48,6 +48,27 @@ test('promptForToken uses a password box and returns a connector token without a
   assert.equal(vs.log.some((entry) => entry.kind === 'warning'), false);
 });
 
+test('cancellation closes the password box and discards late input or confirmation', async () => {
+  for (const phase of ['password', 'confirmation']) {
+    const signal = { isCancellationRequested: false };
+    let warnings = 0;
+    const window = {
+      showInputBox: async (_options, cancellation) => {
+        assert.equal(cancellation, signal);
+        if (phase === 'password') signal.isCancellationRequested = true;
+        return FAKE_TOKENS.full;
+      },
+      showWarningMessage: async () => {
+        warnings++;
+        signal.isCancellationRequested = true;
+        return TOKEN_TEXT.useFullAccess;
+      },
+    };
+    assert.equal(await promptForToken(window, signal), undefined);
+    assert.equal(warnings, phase === 'password' ? 0 : 1);
+  }
+});
+
 test('a full-access token needs the modal confirmation', async () => {
   const confirmed = createFakeVscode({ inputs: [FAKE_TOKENS.full], answers: { "full-access token": TOKEN_TEXT.useFullAccess } });
   assert.deepEqual(await promptForToken(confirmed.window), { token: FAKE_TOKENS.full, scope: 'full' });
